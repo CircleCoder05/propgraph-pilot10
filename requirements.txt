@@ -1,0 +1,11 @@
+litellm==1.106.6
+openai==2.54.0
+pydantic==2.14.1
+pyyaml
+requests
+jinja2
+tenacity
+rich
+python-dotenv
+typer
+platformdirs
