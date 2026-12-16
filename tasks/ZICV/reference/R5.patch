@@ -1,0 +1,20 @@
+--- a/convolution.go
++++ b/convolution.go
+@@ -6,6 +6,7 @@
+ 
+ // ConvolveOptions are convolution parameters.
+ type ConvolveOptions struct {
++	OutsideZero    bool
+ 	LocalNormalize bool
+ 	MinAlpha       uint8
+ 	StepX, StepY   int
+@@ -88,6 +89,9 @@
+ 					if sy < 1 {
+ 						sy = 1
+ 					}
++					if options.OutsideZero && (x+c.x*sx < 0 || x+c.x*sx >= w || y+c.y*sy < 0 || y+c.y*sy >= h) {
++						continue
++					}
+ 					ix := sampleIndex(x+c.x*sx, w, options.Border)
+ 					iy := sampleIndex(y+c.y*sy, h, options.Border)
+ 					off := iy*src.Stride + ix*4

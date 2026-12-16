@@ -1,0 +1,60 @@
+diff --git a/tinyexpr.c b/tinyexpr.c
+--- a/tinyexpr.c
++++ b/tinyexpr.c
+@@ -635,6 +635,8 @@
+ 
+ 
+ typedef struct {
++    const te_binding *bindings;
++    int count;
+     int checked;
+     const double *missing;
+ } frame;
+@@ -647,7 +649,13 @@
+ }
+ 
+ te_result te_checked(const te_expr *n) {
+-    frame ctx = {1, NULL};
++    frame ctx = {NULL, 0, 1, NULL};
++    double value = run(n, &ctx);
++    return (te_result){value, ctx.missing};
++}
++
++te_result te_with(const te_expr *n, const te_binding *bindings, int count) {
++    frame ctx = {bindings, count, 1, NULL};
+     double value = run(n, &ctx);
+     return (te_result){value, ctx.missing};
+ }
+@@ -675,8 +683,17 @@
+     switch(TYPE_MASK(n->type)) {
+         case TE_CONSTANT: return n->value;
+         case TE_VARIABLE:
+-            if (ctx->checked && isnan(*n->bound)) ctx->missing = n->bound;
+-            return *n->bound;
++        {
++            double value = *n->bound;
++            for (int i=ctx->count; i>0; --i) {
++                if (ctx->bindings[i-1].input == n->bound) {
++                    value = ctx->bindings[i-1].value;
++                    break;
++                }
++            }
++            if (ctx->checked && isnan(value)) ctx->missing = n->bound;
++            return value;
++        }
+ 
+         case TE_FUNCTION0: case TE_FUNCTION1: case TE_FUNCTION2: case TE_FUNCTION3:
+         case TE_FUNCTION4: case TE_FUNCTION5: case TE_FUNCTION6: case TE_FUNCTION7:
+diff --git a/tinyexpr.h b/tinyexpr.h
+--- a/tinyexpr.h
++++ b/tinyexpr.h
+@@ -79,6 +79,9 @@
+ typedef struct {double value; const double *missing;} te_result;
+ te_result te_checked(const te_expr *n);
+ 
++typedef struct {const double *input; double value;} te_binding;
++te_result te_with(const te_expr *n, const te_binding *bindings, int count);
++
+ /* Prints debugging information on the syntax tree. */
+ void te_print(const te_expr *n);
+ 

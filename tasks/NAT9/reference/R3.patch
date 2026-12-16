@@ -1,0 +1,25 @@
+--- a/src/meshoptimizer.h
++++ b/src/meshoptimizer.h
+@@ -469,7 +469,7 @@
+  */
+ typedef struct meshopt_StripState
+ {
+-	unsigned int restart, a, b;
++	unsigned int restart, a, b, limit;
+ 	size_t length;
+ } meshopt_StripState;
+ 
+--- a/src/stripifier.cpp
++++ b/src/stripifier.cpp
+@@ -274,6 +274,11 @@
+ {
+ 	size_t written = 0;
+ 	*consumed = 0;
++	if (state->limit)
++		for (size_t index = 0; index < count; index++)
++			if (input[index] >= state->limit && input[index] != state->restart)
++				return size_t(-1);
++	*consumed = 0;
+ 	for (size_t index = 0; index < count; index++)
+ 	{
+ 		unsigned int value = input[index];

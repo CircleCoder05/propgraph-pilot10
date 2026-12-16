@@ -1,0 +1,30 @@
+--- a/convolution.go
++++ b/convolution.go
+@@ -6,6 +6,7 @@
+ 
+ // ConvolveOptions are convolution parameters.
+ type ConvolveOptions struct {
++	Region         *image.Rectangle
+ 	OutsideZero    bool
+ 	LocalNormalize bool
+ 	MinAlpha       uint8
+@@ -34,6 +35,19 @@
+ }
+ 
+ func convolve(img image.Image, kernel []float64, options *ConvolveOptions) *image.NRGBA {
++	if options != nil && options.Region != nil {
++		area := img.Bounds().Intersect(*options.Region)
++		if area.Empty() {
++			return &image.NRGBA{}
++		}
++		original := img.Bounds().Min
++		local := area.Sub(original)
++		src := toNRGBA(img)
++		copyOptions := *options
++		copyOptions.Region = nil
++		full := convolve(src, kernel, &copyOptions)
++		return Clone(full.SubImage(local))
++	}
+ 	src := toNRGBA(img)
+ 	w := src.Bounds().Max.X
+ 	h := src.Bounds().Max.Y

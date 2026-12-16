@@ -1,0 +1,34 @@
+diff --git a/tinyexpr.c b/tinyexpr.c
+--- a/tinyexpr.c
++++ b/tinyexpr.c
+@@ -188,7 +188,7 @@
+ #pragma function (floor)
+ #endif
+ 
+-static char choose_tag;
++static char choose_tag, rescue_tag;
+ static const te_variable functions[] = {
+     /* must be in alphabetical order */
+     {"abs", fabs,     TE_FUNCTION1 | TE_FLAG_PURE, 0},
+@@ -215,6 +215,7 @@
+     {"npr", npr,      TE_FUNCTION2 | TE_FLAG_PURE, 0},
+     {"pi", pi,        TE_FUNCTION0 | TE_FLAG_PURE, 0},
+     {"pow", pow,      TE_FUNCTION2 | TE_FLAG_PURE, 0},
++    {"rescue", &rescue_tag, TE_FUNCTION2, 0},
+     {"sin", sin,      TE_FUNCTION1 | TE_FLAG_PURE, 0},
+     {"sinh", sinh,    TE_FUNCTION1 | TE_FLAG_PURE, 0},
+     {"sqrt", sqrt,    TE_FUNCTION1 | TE_FLAG_PURE, 0},
+@@ -659,6 +660,13 @@
+         return run(n->parameters[test != 0 && !isnan(test) ? 1 : 2], ctx);
+     }
+ 
++    if (n->type == TE_FUNCTION2 && n->function == &rescue_tag) {
++        frame trial = *ctx;
++        trial.checked = 1;
++        double first = run(n->parameters[0], &trial);
++        if (!trial.missing) return first;
++        return run(n->parameters[1], ctx);
++    }
+     double args[7];
+     for (int i=0; i<ARITY(n->type); ++i) {
+         args[i] = run(n->parameters[i], ctx);

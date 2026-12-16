@@ -1,0 +1,131 @@
+diff --git a/src/bitwise.c b/src/bitwise.c
+--- a/src/bitwise.c
++++ b/src/bitwise.c
+@@ -257,6 +257,10 @@
+   oggpack_writeclear(b);
+ }
+ 
++static int within(oggpack_buffer *b,int bits) {
++  return !b->fence || (bits>=0 && (ogg_int64_t)b->endbyte*8+b->endbit+bits < b->fence);
++}
++
+ void oggpack_readinit(oggpack_buffer *b,unsigned char *buf,int bytes){
+   memset(b,0,sizeof(*b));
+   b->buffer=b->ptr=buf;
+@@ -269,6 +273,7 @@
+ 
+ /* Read in bits without advancing the bitptr; bits <= 32 */
+ long oggpack_look(oggpack_buffer *b,int bits){
++  if (!within(b,bits)) return -1;
+   unsigned long ret;
+   unsigned long m;
+ 
+@@ -301,6 +306,7 @@
+ 
+ /* Read in bits without advancing the bitptr; bits <= 32 */
+ long oggpackB_look(oggpack_buffer *b,int bits){
++  if (!within(b,bits)) return -1;
+   unsigned long ret;
+   int m=32-bits;
+ 
+@@ -331,16 +337,19 @@
+ }
+ 
+ long oggpack_look1(oggpack_buffer *b){
++  if (!within(b,1)) return -1;
+   if(b->endbyte>=b->storage)return(-1);
+   return((b->ptr[0]>>b->endbit)&1);
+ }
+ 
+ long oggpackB_look1(oggpack_buffer *b){
++  if (!within(b,1)) return -1;
+   if(b->endbyte>=b->storage)return(-1);
+   return((b->ptr[0]>>(7-b->endbit))&1);
+ }
+ 
+ void oggpack_adv(oggpack_buffer *b,int bits){
++  if (!within(b,bits)) return;
+   bits+=b->endbit;
+ 
+   if(b->endbyte > b->storage-((bits+7)>>3)) goto overflow;
+@@ -357,10 +366,12 @@
+ }
+ 
+ void oggpackB_adv(oggpack_buffer *b,int bits){
++  if (!within(b,bits)) return;
+   oggpack_adv(b,bits);
+ }
+ 
+ void oggpack_adv1(oggpack_buffer *b){
++  if (!within(b,1)) return;
+   if(++(b->endbit)>7){
+     b->endbit=0;
+     b->ptr++;
+@@ -369,11 +380,13 @@
+ }
+ 
+ void oggpackB_adv1(oggpack_buffer *b){
++  if (!within(b,1)) return;
+   oggpack_adv1(b);
+ }
+ 
+ /* bits <= 32 */
+ long oggpack_read(oggpack_buffer *b,int bits){
++  if (!within(b,bits)) return -1;
+   long ret;
+   unsigned long m;
+ 
+@@ -418,6 +431,7 @@
+ 
+ /* bits <= 32 */
+ long oggpackB_read(oggpack_buffer *b,int bits){
++  if (!within(b,bits)) return -1;
+   long ret;
+   long m=32-bits;
+ 
+@@ -460,6 +474,7 @@
+ }
+ 
+ long oggpack_read1(oggpack_buffer *b){
++  if (!within(b,1)) return -1;
+   long ret;
+ 
+   if(b->endbyte >= b->storage) goto overflow;
+@@ -481,6 +496,7 @@
+ }
+ 
+ long oggpackB_read1(oggpack_buffer *b){
++  if (!within(b,1)) return -1;
+   long ret;
+ 
+   if(b->endbyte >= b->storage) goto overflow;
+@@ -1087,3 +1103,10 @@
+ #endif  /* _V_SELFTEST */
+ 
+ #undef BUFFER_INCREMENT
++
++int oggpack_fence(oggpack_buffer *b,long end) {
++  if (!b || end < (ogg_int64_t)b->endbyte*8+b->endbit ||
++      end > (ogg_int64_t)b->storage*8 || (b->fence && end>=b->fence)) return -1;
++  b->fence=(ogg_int64_t)end+1;
++  return 0;
++}
+diff --git a/include/ogg/ogg.h b/include/ogg/ogg.h
+--- a/include/ogg/ogg.h
++++ b/include/ogg/ogg.h
+@@ -35,6 +35,7 @@
+   unsigned char *buffer;
+   unsigned char *ptr;
+   long storage;
++  ogg_int64_t fence;
+ } oggpack_buffer;
+ 
+ /* ogg_page is used to encapsulate the data in one Ogg bitstream page *****/
+@@ -121,6 +122,7 @@
+ extern void  oggpack_writecopy(oggpack_buffer *b,void *source,long bits);
+ extern void  oggpack_reset(oggpack_buffer *b);
+ extern void  oggpack_writeclear(oggpack_buffer *b);
++int oggpack_fence(oggpack_buffer *,long);
+ extern void  oggpack_readinit(oggpack_buffer *b,unsigned char *buf,int bytes);
+ extern void  oggpack_write(oggpack_buffer *b,unsigned long value,int bits);
+ extern long  oggpack_look(oggpack_buffer *b,int bits);

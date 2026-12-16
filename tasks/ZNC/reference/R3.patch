@@ -1,0 +1,48 @@
+diff --git a/src/mistune/notebook_cells.py b/src/mistune/notebook_cells.py
+index e8db998..e1acf1a 100644
+--- a/src/mistune/notebook_cells.py
++++ b/src/mistune/notebook_cells.py
+@@ -43,7 +43,17 @@ def named_cells(text):
+     """Collect cell metadata without interpreting code bodies."""
+     cells, seen = [], set()
+     ordinal = 0
++    section, sections = "", set()
+     for token in create_markdown(renderer="ast")(text):
++        children = token.get("children", [])
++        if token["type"] == "heading" and token.get("attrs", {}).get("level") == 2:
++            if len(children) == 1 and children[0]["type"] == "text":
++                name = children[0]["raw"]
++                if _NAME.fullmatch(name):
++                    if name in sections:
++                        raise ValueError("duplicate section: " + name)
++                    sections.add(name)
++                    section = name
+         if not _is_cell(token):
+             continue
+         ordinal += 1
+@@ -51,8 +61,22 @@ def named_cells(text):
+         if metadata is None:
+             continue
+         cell_id, after = metadata
+-        if cell_id in seen:
++        key = (section, cell_id)
++        if key in seen:
+             raise ValueError("duplicate cell ID: " + cell_id)
+-        seen.add(cell_id)
+-        cells.append({"ordinal": ordinal, "id": cell_id, "after": after})
++        seen.add(key)
++        cells.append({"ordinal": ordinal, "id": cell_id, "after": after, "section": section})
+     return cells
++
++def cell_dependencies(text):
++    """Resolve named prerequisites against the full notebook inventory."""
++    cells = named_cells(text)
++    keys = {(cell["section"], cell["id"]) for cell in cells}
++    result = {}
++    for cell in cells:
++        section = cell["section"]
++        dependencies = [(section, ref) for ref in cell["after"]]
++        if any(key not in keys for key in dependencies):
++            raise ValueError("unknown cell dependency")
++        result[section, cell["id"]] = dependencies
++    return result

@@ -1,0 +1,48 @@
+diff --git a/src/bitwise.c b/src/bitwise.c
+--- a/src/bitwise.c
++++ b/src/bitwise.c
+@@ -1121,3 +1121,32 @@
+   oggpack_adv(b,(int)width);
+   return 0;
+ }
++
++int oggpack_put_number(oggpack_buffer *b,int msb,unsigned value) {
++  if (value>65535) return -1;
++  do {
++    unsigned part=value&15;
++    value>>=4;
++    if(value) part|=16;
++    (msb?oggpackB_write:oggpack_write)(b,part,5);
++    if(oggpack_writecheck(b)) return -1;
++  } while(value);
++  return 0;
++}
++
++int oggpack_number(oggpack_buffer *b,int msb,unsigned *out) {
++  oggpack_buffer cursor=*b;
++  unsigned value=0;
++  for (int i=0;i<4;i++) {
++    long part=(msb?oggpackB_read:oggpack_read)(&cursor,5);
++    if(part<0) return -1;
++    value|=(unsigned)(part&15)<<(4*i);
++    if (!(part&16)) {
++      if(i && !part) return -1;
++      *b=cursor;
++      *out=value;
++      return 0;
++    }
++  }
++  return -1;
++}
+diff --git a/include/ogg/ogg.h b/include/ogg/ogg.h
+--- a/include/ogg/ogg.h
++++ b/include/ogg/ogg.h
+@@ -124,6 +124,8 @@
+ extern void  oggpack_writeclear(oggpack_buffer *b);
+ int oggpack_fence(oggpack_buffer *,long);
+ int oggpack_take(oggpack_buffer *,long,oggpack_buffer *);
++int oggpack_number(oggpack_buffer *,int,unsigned *);
++int oggpack_put_number(oggpack_buffer *,int,unsigned);
+ extern void  oggpack_readinit(oggpack_buffer *b,unsigned char *buf,int bytes);
+ extern void  oggpack_write(oggpack_buffer *b,unsigned long value,int bits);
+ extern long  oggpack_look(oggpack_buffer *b,int bits);

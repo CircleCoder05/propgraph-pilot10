@@ -1,0 +1,35 @@
+diff --git a/mpmath/sampled_curve.py b/mpmath/sampled_curve.py
+index 396042b..d0ae5e3 100644
+--- a/mpmath/sampled_curve.py
++++ b/mpmath/sampled_curve.py
+@@ -38,3 +38,30 @@ def at(self, x):
+         lower, upper = self._y[index - 1:index + 1]
+         fraction = self._ctx.fdiv(self._ctx.fsub(point, left), self._ctx.fsub(right, left))
+         return self._ctx.fadd(lower, self._ctx.fmul(fraction, self._ctx.fsub(upper, lower)))
++
++    def _bounds(self, left, right):
++        left, right = self._coordinate(left), self._coordinate(right)
++        if not (self._x[0] <= left <= self._x[-1] and self._x[0] <= right <= self._x[-1]):
++            raise ValueError("outside sample domain")
++        return left, right
++
++    def _segment_limits(self, left, right):
++        for index, (start, stop) in enumerate(zip(self._x, self._x[1:])):
++            start, stop = max(start, left), min(stop, right)
++            if start < stop:
++                yield index, start, stop
++
++    def _trapezoid(self, left, right):
++        ctx = self._ctx
++        width = ctx.fsub(right, left)
++        height = ctx.fdiv(ctx.fadd(self.at(left), self.at(right)), 2)
++        return ctx.fmul(width, height)
++
++    def integral(self, left, right):
++        """Integrate the curve between two coordinates."""
++        left, right = self._bounds(left, right)
++        reverse = left > right
++        if reverse:
++            left, right = right, left
++        area = self._ctx.fsum(self._trapezoid(a, b) for _, a, b in self._segment_limits(left, right))
++        return self._ctx.fneg(area) if reverse else area

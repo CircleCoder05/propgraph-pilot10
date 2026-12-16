@@ -1,0 +1,60 @@
+--- a/extension/ast/table.go
++++ b/extension/ast/table.go
+@@ -311,3 +311,57 @@
+ 	}
+ 	return true
+ }
++
++func (table *Table) bands() [][]gast.Node {
++	groups := [][]gast.Node{}
++	end, index := 0, 0
++	for row := table.FirstChild().NextSibling(); row != nil; row = row.NextSibling() {
++		if index == end {
++			groups = append(groups, []gast.Node{})
++			end++
++		}
++		last := len(groups) - 1
++		groups[last] = append(groups[last], row)
++		for node := row.FirstChild(); node != nil; node = node.NextSibling() {
++			stop := index + node.(*TableCell).RowSpan
++			if stop > end {
++				end = stop
++			}
++		}
++		index++
++	}
++	return groups
++}
++func (table *Table) SortBands(column int, key func(*TableCell) string, descending bool) bool {
++	if column < 0 || column >= len(table.Alignments) || key == nil {
++		return false
++	}
++	type band struct {
++		rows  []gast.Node
++		value string
++	}
++	ordered := []band{}
++	for _, rows := range table.bands() {
++		for node := rows[0].FirstChild(); node != nil; node = node.NextSibling() {
++			cell := node.(*TableCell)
++			if column >= cell.Column && column < cell.Column+cell.ColSpan {
++				ordered = append(ordered, band{rows, key(cell)})
++				break
++			}
++		}
++	}
++	sort.SliceStable(ordered, func(i, j int) bool {
++		if descending {
++			return ordered[i].value > ordered[j].value
++		}
++		return ordered[i].value < ordered[j].value
++	})
++	for _, group := range ordered {
++		for _, row := range group.rows {
++			table.RemoveChild(table, row)
++			table.AppendChild(table, row)
++		}
++	}
++	table.LinkHeaders(table.headerPrefix)
++	return true
++}

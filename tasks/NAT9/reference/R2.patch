@@ -1,0 +1,47 @@
+--- a/src/meshoptimizer.h
++++ b/src/meshoptimizer.h
+@@ -474,6 +474,7 @@
+ } meshopt_StripState;
+ 
+ MESHOPTIMIZER_API size_t meshopt_stripFeed(meshopt_StripState* state, unsigned int* dest, const unsigned int* input, size_t count);
++MESHOPTIMIZER_API size_t meshopt_stripDrain(meshopt_StripState* state, unsigned int* dest, size_t capacity, const unsigned int* input, size_t count, size_t* consumed);
+ MESHOPTIMIZER_API size_t meshopt_unstripify(unsigned int* destination, const unsigned int* indices, size_t index_count, unsigned int restart_index);
+ MESHOPTIMIZER_API size_t meshopt_unstripifyBound(size_t index_count);
+ 
+--- a/src/stripifier.cpp
++++ b/src/stripifier.cpp
+@@ -266,17 +266,26 @@
+ 
+ size_t meshopt_stripFeed(meshopt_StripState* state, unsigned int* dest, const unsigned int* input, size_t count)
+ {
++	size_t consumed = 0;
++	return meshopt_stripDrain(state, dest, size_t(-1), input, count, &consumed);
++}
++
++size_t meshopt_stripDrain(meshopt_StripState* state, unsigned int* dest, size_t capacity, const unsigned int* input, size_t count, size_t* consumed)
++{
+ 	size_t written = 0;
++	*consumed = 0;
+ 	for (size_t index = 0; index < count; index++)
+ 	{
+ 		unsigned int value = input[index];
+ 		if (state->restart && value == state->restart)
+ 		{
+ 			state->length = 0;
++			(*consumed)++;
+ 			continue;
+ 		}
+ 		if (state->length >= 2 && state->a != state->b && state->a != value && state->b != value)
+ 		{
++			if (capacity - written < 3) break;
+ 			bool odd = (state->length & 1) != 0;
+ 			dest[written++] = odd ? state->b : state->a;
+ 			dest[written++] = odd ? state->a : state->b;
+@@ -285,6 +294,7 @@
+ 		state->a = state->b;
+ 		state->b = value;
+ 		state->length++;
++		(*consumed)++;
+ 	}
+ 	return written;
+ }

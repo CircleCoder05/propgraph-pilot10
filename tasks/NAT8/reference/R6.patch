@@ -1,0 +1,39 @@
+--- a/gzread.c
++++ b/gzread.c
+@@ -633,6 +633,25 @@
+     return gztell(file);
+ }
+ 
++z_off_t ZEXPORT gzfindrecord(gzFile file, int start, const void *prefix, int length) {
++    const unsigned char *target = prefix;
++    if (!target || length <= 0 || start < 0) return -1;
++    z_off_t pos = gzrecordat(file, start);
++    while (pos >= 0) {
++        int matched = 0, complete = 0;
++        while (matched < length && !complete) {
++            unsigned char byte;
++            if (gzfragment(file, &byte, 1, &complete) != 1) return -1;
++            if (byte != target[matched]) break;
++            matched++;
++        }
++        if (matched == length) return gzseek(file, pos, SEEK_SET);
++        if (!complete && gzskiprecords(file, 1) != 1) return -1;
++        pos = gztell(file);
++    }
++    return -1;
++}
++
+ int ZEXPORT gzclose_r(gzFile file) {
+     int ret, err;
+     gz_statep state;
+--- a/zlib.h
++++ b/zlib.h
+@@ -1500,6 +1500,8 @@
+ ZEXTERN int ZEXPORT gzfragment(gzFile file, void *out, int capacity, int *complete);
+ 
+ ZEXTERN z_off_t ZEXPORT gzrecordat(gzFile file, int index);
++
++ZEXTERN z_off_t ZEXPORT gzfindrecord(gzFile file, int start, const void *prefix, int length);
+ 
+ ZEXTERN char * ZEXPORT gzgets(gzFile file, char *buf, int len);
+ /*

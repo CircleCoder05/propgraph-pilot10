@@ -1,0 +1,52 @@
+diff --git a/tinyexpr.c b/tinyexpr.c
+--- a/tinyexpr.c
++++ b/tinyexpr.c
+@@ -188,6 +188,7 @@
+ #pragma function (floor)
+ #endif
+ 
++static char choose_tag;
+ static const te_variable functions[] = {
+     /* must be in alphabetical order */
+     {"abs", fabs,     TE_FUNCTION1 | TE_FLAG_PURE, 0},
+@@ -196,6 +197,7 @@
+     {"atan", atan,    TE_FUNCTION1 | TE_FLAG_PURE, 0},
+     {"atan2", atan2,  TE_FUNCTION2 | TE_FLAG_PURE, 0},
+     {"ceil", ceil,    TE_FUNCTION1 | TE_FLAG_PURE, 0},
++    {"choose", &choose_tag, TE_FUNCTION3, 0},
+     {"cos", cos,      TE_FUNCTION1 | TE_FLAG_PURE, 0},
+     {"cosh", cosh,    TE_FUNCTION1 | TE_FLAG_PURE, 0},
+     {"e", e,          TE_FUNCTION0 | TE_FLAG_PURE, 0},
+@@ -633,6 +635,10 @@
+ 
+ double te_eval(const te_expr *n) {
+     if (!n) return NAN;
++    if (n->type == TE_FUNCTION3 && n->function == &choose_tag) {
++        double test = M(0);
++        return test != 0 && !isnan(test) ? M(1) : M(2);
++    }
+ 
+     switch(TYPE_MASK(n->type)) {
+         case TE_CONSTANT: return n->value;
+@@ -675,6 +681,21 @@
+ #undef M
+ 
+ static void optimize(te_expr *n) {
++    if (n->type == TE_FUNCTION3 && n->function == &choose_tag) {
++        te_expr *condition = n->parameters[0];
++        optimize(condition);
++        if (condition->type != TE_CONSTANT) return;
++        int index = condition->value != 0 && !isnan(condition->value) ? 1 : 2;
++        te_expr *selected = n->parameters[index];
++        optimize(selected);
++        if (selected->type == TE_CONSTANT) {
++            double value = selected->value;
++            te_free_parameters(n);
++            n->type = TE_CONSTANT;
++            n->value = value;
++        }
++        return;
++    }
+     /* Only functions flagged as pure can be folded. Constants and variables
+        never carry the flag. */
+     if (!IS_PURE(n->type)) return;

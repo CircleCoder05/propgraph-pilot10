@@ -1,0 +1,47 @@
+diff --git a/index.js b/index.js
+index 1df430b..566f242 100644
+--- a/index.js
++++ b/index.js
+@@ -13,6 +13,11 @@ export default class RBush {
+     }
+ 
+     nearest(x, y, limit, maxDistance = Infinity, options = {}) {
++        return this.nearestReport(x, y, limit, maxDistance, options)
++            .map(({ item, distance }) => ({ item, distance }));
++    }
++
++    nearestReport(x, y, limit, maxDistance = Infinity, options = {}) {
+         const { metric = 'euclidean', predicate, periodX } = options;
+         if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isSafeInteger(limit) ||
+             limit < 0 || typeof maxDistance !== 'number' || !(maxDistance >= 0)) {
+@@ -42,19 +47,22 @@ export default class RBush {
+         const shifts = periodic ? [-periodX, 0, periodX] : [0];
+         return items.filter(item => !predicate || predicate(item)).map(item => {
+             const box = this.toBBox(item);
+-            const dy = Math.max(box.minY - y, 0, y - box.maxY);
+-            let distance = Infinity;
+-            for (const shift of shifts) {
+-                const dx = Math.max((box.minX - x) + shift, 0, (x - box.maxX) - shift);
+-                const candidate = metric === 'manhattan' ? dx + dy : Math.hypot(dx, dy);
+-                distance = Math.min(distance, candidate);
++            const dy = Math.max(box.minY - y, 0) + Math.min(box.maxY - y, 0);
++            let best;
++            for (const shiftX of shifts) {
++                const dx = Math.max(box.minX - x + shiftX, 0) +
++                    Math.min(box.maxX - x + shiftX, 0);
++                const distance = metric === 'manhattan' ? Math.abs(dx) + Math.abs(dy) : Math.hypot(dx, dy);
++                if (!best || distance < best.distance) {
++                    best = { item, distance, dx, dy, shiftX, box };
++                }
+             }
+-            return { item, distance, box };
++            return best;
+         }).filter(hit => hit.distance <= maxDistance)
+             .sort((a, b) => a.distance - b.distance ||
+                 a.box.minX - b.box.minX || a.box.minY - b.box.minY ||
+                 a.box.maxX - b.box.maxX || a.box.maxY - b.box.maxY)
+-            .slice(0, limit).map(({ item, distance }) => ({ item, distance }));
++            .slice(0, limit).map(({ item, distance, dx, dy, shiftX }) => ({ item, distance, dx, dy, shiftX }));
+     }
+ 
+     search(bbox) {

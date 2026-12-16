@@ -1,0 +1,29 @@
+--- a/extension/ast/table.go
++++ b/extension/ast/table.go
+@@ -365,3 +365,26 @@
+ 	table.LinkHeaders(table.headerPrefix)
+ 	return true
+ }
++
++func (table *Table) PageBreaks(limit int, repeat bool) ([]int, bool) {
++	if repeat {
++		limit--
++	}
++	if limit < 1 {
++		return nil, false
++	}
++	result := []int{}
++	used, total := 0, 0
++	for _, group := range table.bands() {
++		if used > 0 && used+len(group) > limit {
++			result = append(result, total)
++			used = 0
++		}
++		total += len(group)
++		used += len(group)
++	}
++	if total > 0 {
++		result = append(result, total)
++	}
++	return result, true
++}

@@ -1,0 +1,30 @@
+--- a/src/meshoptimizer.h
++++ b/src/meshoptimizer.h
+@@ -493,6 +493,7 @@
+  * Returns cache hit statistics using a simplified FIFO model
+  * Results may not match actual GPU performance
+  */
++MESHOPTIMIZER_API int meshopt_stripCache(const meshopt_StripState* state, const unsigned int* input, size_t count, size_t vertices, unsigned int cache, struct meshopt_VertexCacheStatistics* result);
+ MESHOPTIMIZER_API struct meshopt_VertexCacheStatistics meshopt_analyzeVertexCache(const unsigned int* indices, size_t index_count, size_t vertex_count, unsigned int cache_size, unsigned int warp_size, unsigned int primgroup_size);
+ 
+ struct meshopt_OverdrawStatistics
+--- a/src/vcacheanalyzer.cpp
++++ b/src/vcacheanalyzer.cpp
+@@ -71,3 +71,17 @@
+ 
+ 	return result;
+ }
++
++int meshopt_stripCache(const meshopt_StripState* state, const unsigned int* input, size_t count, size_t vertices, unsigned int cache, meshopt_VertexCacheStatistics* result)
++{
++	if (cache < 3) return 0;
++	meshopt_StripState trial = *state;
++	meshopt_Allocator allocator;
++	unsigned int* indices = allocator.allocate<unsigned int>(count ? count * 3 : 1);
++	size_t written = meshopt_stripFeed(&trial, indices, input, count);
++	if (written == size_t(-1)) return 0;
++	for (size_t index = 0; index < written; index++)
++		if (indices[index] >= vertices) return 0;
++	*result = meshopt_analyzeVertexCache(indices, written, vertices, cache, 0, 0);
++	return 1;
++}

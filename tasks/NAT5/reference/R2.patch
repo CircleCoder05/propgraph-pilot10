@@ -1,0 +1,29 @@
+diff --git a/src/bitwise.c b/src/bitwise.c
+--- a/src/bitwise.c
++++ b/src/bitwise.c
+@@ -1110,3 +1110,14 @@
+   b->fence=(ogg_int64_t)end+1;
+   return 0;
+ }
++
++int oggpack_take(oggpack_buffer *b,long width,oggpack_buffer *out) {
++  if (!b || !out || b==out || width<0 || width>INT_MAX-7) return -1;
++  long start=oggpack_bits(b);
++  if (start<0 || width>LONG_MAX-start) return -1;
++  oggpack_buffer copy=*b;
++  if (oggpack_fence(&copy,start+width)) return -1;
++  *out=copy;
++  oggpack_adv(b,(int)width);
++  return 0;
++}
+diff --git a/include/ogg/ogg.h b/include/ogg/ogg.h
+--- a/include/ogg/ogg.h
++++ b/include/ogg/ogg.h
+@@ -123,6 +123,7 @@
+ extern void  oggpack_reset(oggpack_buffer *b);
+ extern void  oggpack_writeclear(oggpack_buffer *b);
+ int oggpack_fence(oggpack_buffer *,long);
++int oggpack_take(oggpack_buffer *,long,oggpack_buffer *);
+ extern void  oggpack_readinit(oggpack_buffer *b,unsigned char *buf,int bytes);
+ extern void  oggpack_write(oggpack_buffer *b,unsigned long value,int bits);
+ extern long  oggpack_look(oggpack_buffer *b,int bits);

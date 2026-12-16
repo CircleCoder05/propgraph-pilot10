@@ -1,0 +1,46 @@
+diff --git a/mpmath/sampled_curve.py b/mpmath/sampled_curve.py
+new file mode 100644
+index 0000000..396042b
+--- /dev/null
++++ b/mpmath/sampled_curve.py
+@@ -0,0 +1,40 @@
++"""Operations on piecewise linear sampled curves."""
++
++from bisect import bisect_left
++
++from . import mp
++
++
++class SampledCurve:
++    """A sampled curve with strictly increasing finite abscissas."""
++
++    def __init__(self, samples, ctx=None):
++        self._ctx = mp if ctx is None else ctx
++        points = [(self._coordinate(x), self._coordinate(y)) for x, y in samples]
++        if len(points) < 2 or any(
++            left[0] >= right[0] for left, right in zip(points, points[1:])
++        ):
++            raise ValueError("sample coordinates must be strictly increasing")
++        self._x, self._y = map(tuple, zip(*points))
++
++    def _coordinate(self, value):
++        try:
++            coordinate = self._ctx.mpf(value)
++        except (TypeError, ValueError, OverflowError) as error:
++            raise ValueError("invalid sample coordinate") from error
++        if not self._ctx.isfinite(coordinate):
++            raise ValueError("sample coordinate must be finite")
++        return coordinate
++
++    def at(self, x):
++        """Evaluate at a finite abscissa in the closed sample domain."""
++        point = self._coordinate(x)
++        index = bisect_left(self._x, point)
++        if index < len(self._x) and self._x[index] == point:
++            return self._y[index]
++        if index == 0 or index == len(self._x):
++            raise ValueError("outside sample domain")
++        left, right = self._x[index - 1:index + 1]
++        lower, upper = self._y[index - 1:index + 1]
++        fraction = self._ctx.fdiv(self._ctx.fsub(point, left), self._ctx.fsub(right, left))
++        return self._ctx.fadd(lower, self._ctx.fmul(fraction, self._ctx.fsub(upper, lower)))

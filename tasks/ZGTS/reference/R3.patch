@@ -1,0 +1,78 @@
+--- a/extension/ast/table.go
++++ b/extension/ast/table.go
+@@ -2,6 +2,7 @@
+ 
+ import (
+ 	"fmt"
++	"sort"
+ 	"strings"
+ 
+ 	gast "github.com/yuin/goldmark/ast"
+@@ -157,3 +158,67 @@
+ 		Alignment: AlignNone, ColSpan: 1, RowSpan: 1,
+ 	}
+ }
++
++func (table *Table) Clip(top, bottom, left, right int) bool {
++	if top < 0 || bottom < top || bottom >= table.ChildCount() || left < 0 || right <= left || right > len(table.Alignments) {
++		return false
++	}
++	rows := []gast.Node{}
++	for row := table.FirstChild(); row != nil; row = row.NextSibling() {
++		rows = append(rows, row)
++	}
++	columns := append([]Alignment(nil), table.Alignments[left:right]...)
++	retained := make([][]*TableCell, len(rows))
++	for index, row := range rows {
++		for node := row.FirstChild(); node != nil; node = node.NextSibling() {
++			cell := node.(*TableCell)
++			start, end := cell.Column, cell.Column+cell.ColSpan
++			if start >= right || end <= left {
++				continue
++			}
++			if start < left {
++				start = left
++			}
++			if end > right {
++				end = right
++			}
++			target := index
++			if index > 0 {
++				stop := index + cell.RowSpan
++				if stop <= top+1 || index > bottom {
++					continue
++				}
++				if target <= top {
++					target = top + 1
++				}
++				if stop > bottom+1 {
++					stop = bottom + 1
++				}
++				cell.RowSpan = stop - target
++			}
++			cell.Column = start - left
++			cell.ColSpan = end - start
++			cell.Alignment = columns[cell.Column]
++			retained[target] = append(retained[target], cell)
++		}
++		row.RemoveChildren(row)
++	}
++	table.RemoveChildren(table)
++	table.Alignments = columns
++	for index, row := range rows {
++		if index > 0 && (index <= top || index > bottom) {
++			continue
++		}
++		if body, ok := row.(*TableRow); ok {
++			body.Alignments = columns
++		} else {
++			row.(*TableHeader).Alignments = columns
++		}
++		table.AppendChild(table, row)
++		sort.Slice(retained[index], func(i, j int) bool { return retained[index][i].Column < retained[index][j].Column })
++		for _, cell := range retained[index] {
++			row.AppendChild(row, cell)
++		}
++	}
++	return true
++}

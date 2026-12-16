@@ -1,0 +1,72 @@
+diff --git a/src/MidiFile.cpp b/src/MidiFile.cpp
+--- a/src/MidiFile.cpp
++++ b/src/MidiFile.cpp
+@@ -1050,7 +1050,8 @@
+ 	}
+ 	for (i=0; i<length; i++) {
+ 		for (j=0; j<(int)m_events[i]->size(); j++) {
+-			joinedTrack->push_back_no_copy(&(*m_events[i])[j]);
++			(*m_events[i])[j].track=i;
++            joinedTrack->push_back_no_copy(&(*m_events[i])[j]);
+ 		}
+ 	}
+ 
+@@ -3504,3 +3505,18 @@
+ 
+ 
+ 
++
++namespace smf {
++int MidiFile::endpoint(int track,int index) const {
++    if (track<0 || track>=getTrackCount() || index<0 || index>=(*this)[track].size()) return -1;
++    const MidiEvent& event=(*this)[track][index];
++    if (event.empty() || event[0]<128 || event[0]>=240) return -1;
++    for (int i=index-1;i>=0;--i) {
++        const MidiEvent& marker=(*this)[track][i];
++        if (getTrackState()==TRACK_STATE_JOINED && marker.track!=event.track) continue;
++        int port=marker.portNumber();
++        if (port>=0) return port*16+event.getChannel();
++    }
++    return event.getChannel();
++}
++}
+diff --git a/include/MidiFile.h b/include/MidiFile.h
+--- a/include/MidiFile.h
++++ b/include/MidiFile.h
+@@ -41,7 +41,11 @@
+ };
+ 
+ 
+-class MidiFile {
++class MidiFile {
++    public:
++        struct RouteRule;
++        struct RouteImpact;
++        int endpoint(int track,int index) const;
+ 	public:
+ 		               MidiFile                    (void);
+ 		               MidiFile                    (const std::string& filename);
+diff --git a/src/MidiMessage.cpp b/src/MidiMessage.cpp
+--- a/src/MidiMessage.cpp
++++ b/src/MidiMessage.cpp
+@@ -2390,3 +2390,7 @@
+ 
+ 
+ 
++
++int smf::MidiMessage::portNumber() const {
++    return size()==4 && at(0)==255 && at(1)==33 && at(2)==1 && at(3)<128 ? at(3) : -1;
++}
+diff --git a/include/MidiMessage.h b/include/MidiMessage.h
+--- a/include/MidiMessage.h
++++ b/include/MidiMessage.h
+@@ -82,7 +82,8 @@
+ 		int            getCommandNibble     (void) const;
+ 		int            getCommandByte       (void) const;
+ 		int            getChannelNibble     (void) const;
+-		int            getChannel           (void) const;
++		int            getChannel           (void) const;
++        int portNumber() const;
+ 
+ 		void           setCommandByte       (int value);
+ 		void           setCommand           (int value);

@@ -1,0 +1,25 @@
+diff --git a/src/mistune/notebook_cells.py b/src/mistune/notebook_cells.py
+index e1acf1a..6182a2f 100644
+--- a/src/mistune/notebook_cells.py
++++ b/src/mistune/notebook_cells.py
+@@ -32,8 +32,9 @@ def _metadata(token):
+         return None
+     after = [word[6:] for word in words if word.startswith("after=")]
+     dependencies = after[0].split(",") if after else []
+-    if len(ids) != 1 or len(after) > 1 or not all(
+-        _NAME.fullmatch(name) for name in ids + dependencies
++    if len(ids) != 1 or len(after) > 1 or not _NAME.fullmatch(ids[0]) or not all(
++        len(ref.split(":")) <= 2 and all(_NAME.fullmatch(part) for part in ref.split(":"))
++        for ref in dependencies
+     ):
+         raise ValueError("invalid cell metadata")
+     return ids[0], dependencies
+@@ -75,7 +76,7 @@ def cell_dependencies(text):
+     result = {}
+     for cell in cells:
+         section = cell["section"]
+-        dependencies = [(section, ref) for ref in cell["after"]]
++        dependencies = [tuple(ref.split(":")) if ":" in ref else (section, ref) for ref in cell["after"]]
+         if any(key not in keys for key in dependencies):
+             raise ValueError("unknown cell dependency")
+         result[section, cell["id"]] = dependencies

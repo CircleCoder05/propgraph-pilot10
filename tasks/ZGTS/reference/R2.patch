@@ -1,0 +1,67 @@
+--- a/extension/table.go
++++ b/extension/table.go
+@@ -497,6 +497,9 @@
+ 	}
+ 	if entering {
+ 		_, _ = fmt.Fprintf(w, "<%s", tag)
++		if n.RowSpan > 1 {
++			fmt.Fprintf(w, ` rowspan="%d"`, n.RowSpan)
++		}
+ 		if n.ColSpan > 1 {
+ 			fmt.Fprintf(w, ` colspan="%d"`, n.ColSpan)
+ 		}
+@@ -581,6 +584,7 @@
+ 	return string(segment.Value(source))
+ }
+ func arrangeGrid(table *ast.Table, source []byte) {
++	previous := make([]*ast.TableCell, len(table.Alignments))
+ 	for row := table.FirstChild(); row != nil; row = row.NextSibling() {
+ 		var anchor *ast.TableCell
+ 		column := 0
+@@ -594,12 +598,43 @@
+ 				row.RemoveChild(row, cell)
+ 			} else {
+ 				anchor = cell
+-				if value == "" || value == ">" {
++				if value == "" || value == ">" || value == "^" {
+ 					anchor = nil
+ 				}
+ 			}
+ 			column++
+ 			node = next
+ 		}
+-	}
+-}
++		if row == table.FirstChild() {
++			continue
++		}
++		current := make([]*ast.TableCell, len(previous))
++		for node := row.FirstChild(); node != nil; node = node.NextSibling() {
++			cell := node.(*ast.TableCell)
++			for offset := 0; offset < cell.ColSpan; offset++ {
++				current[cell.Column+offset] = cell
++			}
++		}
++		for start, above := range previous {
++			if above == nil || above.Column != start || rawCell(above, source) == "" || rawCell(above, source) == "^" || rawCell(above, source) == ">" {
++				continue
++			}
++			width := above.ColSpan
++			complete := true
++			for _, candidate := range current[start : start+width] {
++				if rawCell(candidate, source) != "^" {
++					complete = false
++				}
++			}
++			if !complete {
++				continue
++			}
++			above.RowSpan++
++			for col := start; col < start+width; col++ {
++				row.RemoveChild(row, current[col])
++				current[col] = above
++			}
++		}
++		previous = current
++	}
++}

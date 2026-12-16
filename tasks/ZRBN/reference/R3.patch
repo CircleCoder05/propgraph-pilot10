@@ -1,0 +1,32 @@
+diff --git a/index.js b/index.js
+index 1d78d19..243a2e1 100644
+--- a/index.js
++++ b/index.js
+@@ -12,7 +12,8 @@ export default class RBush {
+         return this._all(this.data, []);
+     }
+ 
+-    nearest(x, y, limit, maxDistance = Infinity, { metric = 'euclidean' } = {}) {
++    nearest(x, y, limit, maxDistance = Infinity, options = {}) {
++        const { metric = 'euclidean', predicate } = options;
+         if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isSafeInteger(limit) ||
+             limit < 0 || typeof maxDistance !== 'number' || !(maxDistance >= 0)) {
+             throw new RangeError('invalid nearest query');
+@@ -20,13 +21,16 @@ export default class RBush {
+         if (metric !== 'euclidean' && metric !== 'manhattan') {
+             throw new RangeError('invalid distance metric');
+         }
++        if (predicate !== undefined && typeof predicate !== 'function') {
++            throw new TypeError('invalid nearest predicate');
++        }
+         if (limit === 0) return [];
+ 
+         const candidates = maxDistance === Infinity ? this.all() : this.search({
+             minX: x - maxDistance, minY: y - maxDistance,
+             maxX: x + maxDistance, maxY: y + maxDistance
+         });
+-        return candidates.map(item => {
++        return candidates.filter(item => !predicate || predicate(item)).map(item => {
+             const box = this.toBBox(item);
+             const dx = Math.max(box.minX - x, 0, x - box.maxX);
+             const dy = Math.max(box.minY - y, 0, y - box.maxY);

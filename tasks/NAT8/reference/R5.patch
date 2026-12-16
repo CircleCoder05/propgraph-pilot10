@@ -1,0 +1,29 @@
+--- a/gzread.c
++++ b/gzread.c
+@@ -624,6 +624,15 @@
+     return used;
+ }
+ 
++z_off_t ZEXPORT gzrecordat(gzFile file, int index) {
++    if (!file || index < 0 || gzrewind(file) != 0) return -1;
++    int skipped = gzskiprecords(file, index);
++    if (skipped != index) return -1;
++    int first = gzgetc(file);
++    if (first < 0 || gzungetc(first, file) < 0) return -1;
++    return gztell(file);
++}
++
+ int ZEXPORT gzclose_r(gzFile file) {
+     int ret, err;
+     gz_statep state;
+--- a/zlib.h
++++ b/zlib.h
+@@ -1498,6 +1498,8 @@
+ ZEXTERN int ZEXPORT gzescape(gzFile file, int byte);
+ 
+ ZEXTERN int ZEXPORT gzfragment(gzFile file, void *out, int capacity, int *complete);
++
++ZEXTERN z_off_t ZEXPORT gzrecordat(gzFile file, int index);
+ 
+ ZEXTERN char * ZEXPORT gzgets(gzFile file, char *buf, int len);
+ /*

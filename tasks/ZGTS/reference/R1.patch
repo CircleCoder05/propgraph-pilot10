@@ -1,0 +1,105 @@
+--- a/extension/table.go
++++ b/extension/table.go
+@@ -139,6 +139,7 @@
+ var tableDelimNone = regexp.MustCompile(`^\s*\-+\s*$`)
+ 
+ type tableParagraphTransformer struct {
++	grid bool
+ }
+ 
+ var defaultTableParagraphTransformer = &tableParagraphTransformer{}
+@@ -168,6 +169,9 @@
+ 		table.AppendChild(table, ast.NewTableHeader(header))
+ 		for j := i + 1; j < lines.Len(); j++ {
+ 			table.AppendChild(table, b.parseRow(lines.At(j), alignments, false, reader, pc))
++		}
++		if b.grid {
++			arrangeGrid(table, reader.Source())
+ 		}
+ 		node.Lines().SetSliced(0, i-1)
+ 		node.Parent().InsertAfter(node.Parent(), node, table)
+@@ -493,6 +497,9 @@
+ 	}
+ 	if entering {
+ 		_, _ = fmt.Fprintf(w, "<%s", tag)
++		if n.ColSpan > 1 {
++			fmt.Fprintf(w, ` colspan="%d"`, n.ColSpan)
++		}
+ 		if n.Alignment != ast.AlignNone {
+ 			amethod := r.TableConfig.TableCellAlignMethod
+ 			if amethod == TableCellAlignDefault {
+@@ -533,7 +540,10 @@
+ 	return gast.WalkContinue, nil
+ }
+ 
++func NewGridTable(opts ...TableOption) goldmark.Extender { return &table{options: opts, grid: true} }
++
+ type table struct {
++	grid    bool
+ 	options []TableOption
+ }
+ 
+@@ -552,7 +562,7 @@
+ func (e *table) Extend(m goldmark.Markdown) {
+ 	m.Parser().AddOptions(
+ 		parser.WithParagraphTransformers(
+-			util.Prioritized(NewTableParagraphTransformer(), 200),
++			util.Prioritized(&tableParagraphTransformer{grid: e.grid}, 200),
+ 		),
+ 		parser.WithASTTransformers(
+ 			util.Prioritized(defaultTableASTTransformer, 0),
+@@ -562,3 +572,34 @@
+ 		util.Prioritized(NewTableHTMLRenderer(e.options...), 500),
+ 	))
+ }
++
++func rawCell(cell *ast.TableCell, source []byte) string {
++	if cell.Lines().Len() == 0 {
++		return ""
++	}
++	segment := cell.Lines().At(0)
++	return string(segment.Value(source))
++}
++func arrangeGrid(table *ast.Table, source []byte) {
++	for row := table.FirstChild(); row != nil; row = row.NextSibling() {
++		var anchor *ast.TableCell
++		column := 0
++		for node := row.FirstChild(); node != nil; {
++			next := node.NextSibling()
++			cell := node.(*ast.TableCell)
++			cell.Column = column
++			value := rawCell(cell, source)
++			if value == ">" && anchor != nil {
++				anchor.ColSpan++
++				row.RemoveChild(row, cell)
++			} else {
++				anchor = cell
++				if value == "" || value == ">" {
++					anchor = nil
++				}
++			}
++			column++
++			node = next
++		}
++	}
++}
+--- a/extension/ast/table.go
++++ b/extension/ast/table.go
+@@ -134,7 +134,8 @@
+ // A TableCell struct represents a table cell of a Markdown(GFM) text.
+ type TableCell struct {
+ 	gast.BaseBlock
+-	Alignment Alignment
++	Column, ColSpan, RowSpan int
++	Alignment                Alignment
+ }
+ 
+ // Dump implements Node.Dump.
+@@ -153,6 +154,6 @@
+ // NewTableCell returns a new TableCell node.
+ func NewTableCell() *TableCell {
+ 	return &TableCell{
+-		Alignment: AlignNone,
++		Alignment: AlignNone, ColSpan: 1, RowSpan: 1,
+ 	}
+ }

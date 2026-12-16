@@ -1,0 +1,104 @@
+--- a/gzguts.h
++++ b/gzguts.h
+@@ -177,6 +177,7 @@
+     int fd;                 /* file descriptor */
+     char *path;             /* path or fd for error messages */
+     int separator;
++    int escape, odd;
+     unsigned size;          /* buffer size, zero if not allocated yet */
+     unsigned want;          /* requested buffer size, default is GZBUFSIZE */
+     unsigned char *in;      /* input buffer (double-sized when writing) */
+--- a/gzlib.c
++++ b/gzlib.c
+@@ -67,6 +67,7 @@
+ 
+ /* Reset gzip file state */
+ local void gz_reset(gz_statep state) {
++    state->odd = 0;
+     state->x.have = 0;              /* no output data available */
+     if (state->mode == GZ_READ) {   /* for reading ... */
+         state->eof = 0;             /* not at end of file */
+@@ -107,6 +108,7 @@
+ 
+     /* interpret mode */
+     state->separator = '\n';
++    state->escape = -1;
+     state->mode = GZ_NONE;
+     state->level = Z_DEFAULT_COMPRESSION;
+     state->strategy = Z_DEFAULT_STRATEGY;
+@@ -320,7 +322,18 @@
+     gz_statep state = (gz_statep)file;
+     if (!state || state->mode != GZ_READ || byte < 0 || byte > 255)
+         return Z_STREAM_ERROR;
++    if (byte == state->escape) return Z_STREAM_ERROR;
++    state->odd = 0;
+     state->separator = byte;
++    return Z_OK;
++}
++
++int ZEXPORT gzescape(gzFile file, int byte) {
++    gz_statep state = (gz_statep)file;
++    if (!state || state->mode != GZ_READ || byte < -1 || byte > 255 ||
++        byte == state->separator) return Z_STREAM_ERROR;
++    state->escape = byte;
++    state->odd = 0;
+     return Z_OK;
+ }
+ 
+@@ -365,6 +378,7 @@
+     if (whence != SEEK_SET && whence != SEEK_CUR)
+         return -1;
+ 
++    state->odd = 0;
+     /* normalize offset to a SEEK_CUR specification */
+     if (whence == SEEK_SET)
+         offset -= state->x.pos;
+--- a/gzread.c
++++ b/gzread.c
+@@ -496,6 +496,12 @@
+ }
+ 
+ /* -- see zlib.h -- */
++local int gz_boundary(gz_statep state, int byte) {
++    int stop = byte == state->separator && !state->odd;
++    state->odd = byte == state->escape && !state->odd;
++    return stop;
++}
++
+ char * ZEXPORT gzgets(gzFile file, char *buf, int len) {
+     unsigned left, n;
+     char *str;
+@@ -535,7 +541,12 @@
+ 
+         /* look for end-of-line in current output buffer */
+         n = state->x.have > left ? left : state->x.have;
+-        eol = (unsigned char *)memchr(state->x.next, state->separator, n);
++        eol = NULL;
++        for (unsigned index = 0; index < n; index++)
++            if (gz_boundary(state, state->x.next[index])) {
++                eol = state->x.next + index;
++                break;
++            }
+         if (eol != NULL)
+             n = (unsigned)(eol - state->x.next) + 1;
+ 
+@@ -586,7 +597,7 @@
+             break;
+         }
+         pending = 1;
+-        if (byte == state->separator) {
++        if (gz_boundary(state, byte)) {
+             total++;
+             pending = 0;
+         }
+--- a/zlib.h
++++ b/zlib.h
+@@ -1494,6 +1494,8 @@
+ ZEXTERN int ZEXPORT gzseparator(gzFile file, int byte);
+ 
+ ZEXTERN int ZEXPORT gzskiprecords(gzFile file, int count);
++
++ZEXTERN int ZEXPORT gzescape(gzFile file, int byte);
+ 
+ ZEXTERN char * ZEXPORT gzgets(gzFile file, char *buf, int len);
+ /*

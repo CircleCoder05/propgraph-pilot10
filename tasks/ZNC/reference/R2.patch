@@ -1,0 +1,63 @@
+diff --git a/src/mistune/notebook_cells.py b/src/mistune/notebook_cells.py
+index a231204..e8db998 100644
+--- a/src/mistune/notebook_cells.py
++++ b/src/mistune/notebook_cells.py
+@@ -1,13 +1,21 @@
+ """Inventory standalone fenced cells in Markdown notebooks."""
+ 
++import re
++
+ from . import create_markdown
+ 
++_NAME = re.compile(r"[A-Za-z0-9_-]+")
++
++
++def _is_cell(token):
++    return token["type"] == "block_code" and token.get("style") == "fenced"
++
+ 
+ def collect_cells(text):
+     """Return standalone fenced cells in document order."""
+     cells = []
+     for token in create_markdown(renderer="ast")(text):
+-        if token["type"] != "block_code" or token.get("style") != "fenced":
++        if not _is_cell(token):
+             continue
+         info = token.get("attrs", {}).get("info", "").split()
+         cells.append({
+@@ -16,3 +24,35 @@ def collect_cells(text):
+             "code": token["raw"],
+         })
+     return cells
++
++def _metadata(token):
++    words = token.get("attrs", {}).get("info", "").split()[1:]
++    ids = [word[3:] for word in words if word.startswith("id=")]
++    if not ids:
++        return None
++    after = [word[6:] for word in words if word.startswith("after=")]
++    dependencies = after[0].split(",") if after else []
++    if len(ids) != 1 or len(after) > 1 or not all(
++        _NAME.fullmatch(name) for name in ids + dependencies
++    ):
++        raise ValueError("invalid cell metadata")
++    return ids[0], dependencies
++
++
++def named_cells(text):
++    """Collect cell metadata without interpreting code bodies."""
++    cells, seen = [], set()
++    ordinal = 0
++    for token in create_markdown(renderer="ast")(text):
++        if not _is_cell(token):
++            continue
++        ordinal += 1
++        metadata = _metadata(token)
++        if metadata is None:
++            continue
++        cell_id, after = metadata
++        if cell_id in seen:
++            raise ValueError("duplicate cell ID: " + cell_id)
++        seen.add(cell_id)
++        cells.append({"ordinal": ordinal, "id": cell_id, "after": after})
++    return cells

@@ -1,0 +1,24 @@
+diff --git a/src/mistune/notebook_cells.py b/src/mistune/notebook_cells.py
+new file mode 100644
+index 0000000..a231204
+--- /dev/null
++++ b/src/mistune/notebook_cells.py
+@@ -0,0 +1,18 @@
++"""Inventory standalone fenced cells in Markdown notebooks."""
++
++from . import create_markdown
++
++
++def collect_cells(text):
++    """Return standalone fenced cells in document order."""
++    cells = []
++    for token in create_markdown(renderer="ast")(text):
++        if token["type"] != "block_code" or token.get("style") != "fenced":
++            continue
++        info = token.get("attrs", {}).get("info", "").split()
++        cells.append({
++            "ordinal": len(cells) + 1,
++            "language": info[0] if info else "",
++            "code": token["raw"],
++        })
++    return cells

@@ -1,0 +1,22 @@
+--- a/convolution.go
++++ b/convolution.go
+@@ -187,3 +187,19 @@
+ 		}
+ 	}
+ }
++
++func Cascade3x3(img image.Image, first, second [9]float64, options *ConvolveOptions) *image.NRGBA {
++	var initial, final ConvolveOptions
++	if options != nil {
++		initial = *options
++		final = *options
++	}
++	initial.Region = nil
++	initial.Bias = 0
++	if final.Region != nil {
++		local := final.Region.Sub(img.Bounds().Min)
++		final.Region = &local
++	}
++	intermediate := Convolve3x3(img, first, &initial)
++	return Convolve3x3(intermediate, second, &final)
++}

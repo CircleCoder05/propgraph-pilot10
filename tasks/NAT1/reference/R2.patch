@@ -1,0 +1,69 @@
+diff --git a/tinyexpr.c b/tinyexpr.c
+--- a/tinyexpr.c
++++ b/tinyexpr.c
+@@ -630,19 +630,45 @@
+ 
+ 
+ #define TE_FUN(...) ((double(*)(__VA_ARGS__))n->function)
+-#define M(e) te_eval(n->parameters[e])
+-
++#define M(e) args[e]
++
++
++typedef struct {
++    int checked;
++    const double *missing;
++} frame;
++
++static double run(const te_expr *n, frame *ctx);
+ 
+ double te_eval(const te_expr *n) {
++    frame ctx = {0};
++    return run(n, &ctx);
++}
++
++te_result te_checked(const te_expr *n) {
++    frame ctx = {1, NULL};
++    double value = run(n, &ctx);
++    return (te_result){value, ctx.missing};
++}
++
++static double run(const te_expr *n, frame *ctx) {
+     if (!n) return NAN;
+     if (n->type == TE_FUNCTION3 && n->function == &choose_tag) {
+-        double test = M(0);
+-        return test != 0 && !isnan(test) ? M(1) : M(2);
+-    }
+-
++        double test = run(n->parameters[0], ctx);
++        if (ctx->missing) return NAN;
++        return run(n->parameters[test != 0 && !isnan(test) ? 1 : 2], ctx);
++    }
++
++    double args[7];
++    for (int i=0; i<ARITY(n->type); ++i) {
++        args[i] = run(n->parameters[i], ctx);
++        if (ctx->missing) return NAN;
++    }
+     switch(TYPE_MASK(n->type)) {
+         case TE_CONSTANT: return n->value;
+-        case TE_VARIABLE: return *n->bound;
++        case TE_VARIABLE:
++            if (ctx->checked && isnan(*n->bound)) ctx->missing = n->bound;
++            return *n->bound;
+ 
+         case TE_FUNCTION0: case TE_FUNCTION1: case TE_FUNCTION2: case TE_FUNCTION3:
+         case TE_FUNCTION4: case TE_FUNCTION5: case TE_FUNCTION6: case TE_FUNCTION7:
+diff --git a/tinyexpr.h b/tinyexpr.h
+--- a/tinyexpr.h
++++ b/tinyexpr.h
+@@ -76,6 +76,9 @@
+ /* Evaluates the expression. */
+ double te_eval(const te_expr *n);
+ 
++typedef struct {double value; const double *missing;} te_result;
++te_result te_checked(const te_expr *n);
++
+ /* Prints debugging information on the syntax tree. */
+ void te_print(const te_expr *n);
+ 

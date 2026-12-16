@@ -1,0 +1,57 @@
+--- a/gzguts.h
++++ b/gzguts.h
+@@ -176,6 +176,7 @@
+     int mode;               /* see gzip modes above */
+     int fd;                 /* file descriptor */
+     char *path;             /* path or fd for error messages */
++    int separator;
+     unsigned size;          /* buffer size, zero if not allocated yet */
+     unsigned want;          /* requested buffer size, default is GZBUFSIZE */
+     unsigned char *in;      /* input buffer (double-sized when writing) */
+--- a/gzlib.c
++++ b/gzlib.c
+@@ -106,6 +106,7 @@
+     state->msg = NULL;          /* no error message yet */
+ 
+     /* interpret mode */
++    state->separator = '\n';
+     state->mode = GZ_NONE;
+     state->level = Z_DEFAULT_COMPRESSION;
+     state->strategy = Z_DEFAULT_STRATEGY;
+@@ -315,6 +316,14 @@
+ }
+ 
+ /* -- see zlib.h -- */
++int ZEXPORT gzseparator(gzFile file, int byte) {
++    gz_statep state = (gz_statep)file;
++    if (!state || state->mode != GZ_READ || byte < 0 || byte > 255)
++        return Z_STREAM_ERROR;
++    state->separator = byte;
++    return Z_OK;
++}
++
+ int ZEXPORT gzrewind(gzFile file) {
+     gz_statep state;
+ 
+--- a/gzread.c
++++ b/gzread.c
+@@ -535,7 +535,7 @@
+ 
+         /* look for end-of-line in current output buffer */
+         n = state->x.have > left ? left : state->x.have;
+-        eol = (unsigned char *)memchr(state->x.next, '\n', n);
++        eol = (unsigned char *)memchr(state->x.next, state->separator, n);
+         if (eol != NULL)
+             n = (unsigned)(eol - state->x.next) + 1;
+ 
+--- a/zlib.h
++++ b/zlib.h
+@@ -1490,6 +1490,8 @@
+ 
+      gzputs returns the number of characters written, or -1 in case of error.
+ */
++
++ZEXTERN int ZEXPORT gzseparator(gzFile file, int byte);
+ 
+ ZEXTERN char * ZEXPORT gzgets(gzFile file, char *buf, int len);
+ /*

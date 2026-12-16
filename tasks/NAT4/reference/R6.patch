@@ -1,0 +1,39 @@
+diff --git a/src/MidiFile.cpp b/src/MidiFile.cpp
+--- a/src/MidiFile.cpp
++++ b/src/MidiFile.cpp
+@@ -3597,3 +3597,24 @@
+     return applyRoutes(rules);
+ }
+ }
++
++#include <map>
++namespace smf {
++int MidiFile::routeBudget(const std::vector<RouteRule>& rules,int width,int limit,int& first) {
++    std::vector<RouteImpact> impacts;
++    if(width<=0 || limit<0 || !previewRoutes(rules,impacts)) return -1;
++    std::map<int,int> usage;
++    int bin=-1;
++    for(auto impact:impacts) {
++        int start=impact.tick/width*width;
++        if (bin!=start) {usage.clear();bin=start;}
++        int destination=impact.target;
++        if (++usage[destination]>limit) {
++            first=start;
++            return -2;
++        }
++    }
++    first=-1;
++    return applyRoutes(rules);
++}
++}
+diff --git a/include/MidiFile.h b/include/MidiFile.h
+--- a/include/MidiFile.h
++++ b/include/MidiFile.h
+@@ -53,6 +53,7 @@
+         struct RouteImpact { int tick,source,target; };
+         bool previewRoutes(const std::vector<RouteRule>& rules,std::vector<RouteImpact>& changes) const;
+         int commitRoutes(const std::vector<RouteRule>& rules,const std::vector<RouteImpact>& approved);
++        int routeBudget(const std::vector<RouteRule>& rules,int width,int limit,int& first);
+ 		               MidiFile                    (void);
+ 		               MidiFile                    (const std::string& filename);
+ 		               MidiFile                    (std::istream& input);

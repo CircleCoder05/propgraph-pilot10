@@ -1,0 +1,32 @@
+diff --git a/src/mistune/notebook_cells.py b/src/mistune/notebook_cells.py
+index 6182a2f..5fe272a 100644
+--- a/src/mistune/notebook_cells.py
++++ b/src/mistune/notebook_cells.py
+@@ -81,3 +81,27 @@ def cell_dependencies(text):
+             raise ValueError("unknown cell dependency")
+         result[section, cell["id"]] = dependencies
+     return result
++
++
++def _plan(graph, targets):
++    result, done, active = [], set(), set()
++    for target in targets:
++        stack = [(target, False)]
++        while stack:
++            key, leaving = stack.pop()
++            if leaving:
++                active.remove(key)
++                done.add(key)
++                result.append(key)
++            elif key not in done:
++                if key not in graph or key in active:
++                    raise ValueError("unknown target or cyclic dependency")
++                active.add(key)
++                stack.append((key, True))
++                stack.extend((child, False) for child in reversed(graph[key]))
++    return result
++
++
++def plan_cells(text, targets):
++    """Return a dependency-first plan for the requested cells."""
++    return _plan(cell_dependencies(text), targets)

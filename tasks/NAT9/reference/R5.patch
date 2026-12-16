@@ -1,0 +1,26 @@
+--- a/src/indexcodec.cpp
++++ b/src/indexcodec.cpp
+@@ -690,3 +690,13 @@
+ 
+ 	return 0;
+ }
++
++size_t meshopt_stripPage(meshopt_StripState* state, unsigned int* dest, size_t capacity, const unsigned char* bytes, size_t size, size_t count, size_t offset, size_t* consumed)
++{
++	*consumed = 0;
++	if (offset > count) return size_t(-1);
++	meshopt_Allocator allocator;
++	unsigned int* words = allocator.allocate<unsigned int>(count ? count : 1);
++	if (meshopt_decodeIndexSequence(words, count, 4, bytes, size)) return size_t(-1);
++	return meshopt_stripDrain(state, dest, capacity, words + offset, count - offset, consumed);
++}
+--- a/src/meshoptimizer.h
++++ b/src/meshoptimizer.h
+@@ -476,6 +476,7 @@
+ 
+ MESHOPTIMIZER_API size_t meshopt_stripFeed(meshopt_StripState* state, unsigned int* dest, const unsigned int* input, size_t count);
+ MESHOPTIMIZER_API size_t meshopt_stripDrain(meshopt_StripState* state, unsigned int* dest, size_t capacity, const unsigned int* input, size_t count, size_t* consumed);
++MESHOPTIMIZER_API size_t meshopt_stripPage(meshopt_StripState* state, unsigned int* dest, size_t capacity, const unsigned char* bytes, size_t size, size_t count, size_t offset, size_t* consumed);
+ MESHOPTIMIZER_API size_t meshopt_unstripify(unsigned int* destination, const unsigned int* indices, size_t index_count, unsigned int restart_index);
+ MESHOPTIMIZER_API size_t meshopt_unstripifyBound(size_t index_count);
+ 

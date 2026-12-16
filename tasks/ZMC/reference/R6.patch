@@ -1,0 +1,20 @@
+diff --git a/mpmath/sampled_curve.py b/mpmath/sampled_curve.py
+index cdc6e0b..353289e 100644
+--- a/mpmath/sampled_curve.py
++++ b/mpmath/sampled_curve.py
+@@ -106,3 +106,15 @@ def transform(self, x_scale, x_offset, y_scale, y_offset):
+             points.reverse()
+             gaps = {len(points) - 2 - index for index in gaps}
+         return SampledCurve(points, ctx, gaps=gaps)
++
++    def covered_integral(self, left, right):
++        """Return signed area and unsigned covered length, skipping gaps."""
++        left, right = self._bounds(left, right)
++        reverse = left > right
++        if reverse:
++            left, right = right, left
++        measured = [(a, b) for i, a, b in self._segment_limits(left, right) if i not in self._gaps]
++        ctx = self._ctx
++        area = ctx.fsum(self._trapezoid(a, b) for a, b in measured)
++        length = ctx.fsum(ctx.fsub(b, a) for a, b in measured)
++        return (ctx.fneg(area) if reverse else area), length

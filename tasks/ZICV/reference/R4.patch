@@ -1,0 +1,60 @@
+--- a/convolution.go
++++ b/convolution.go
+@@ -6,9 +6,10 @@
+ 
+ // ConvolveOptions are convolution parameters.
+ type ConvolveOptions struct {
+-	MinAlpha     uint8
+-	StepX, StepY int
+-	Border       string
++	LocalNormalize bool
++	MinAlpha       uint8
++	StepX, StepY   int
++	Border         string
+ 	// If Normalize is true the kernel is normalized before convolution.
+ 	Normalize bool
+ 
+@@ -45,7 +46,7 @@
+ 		options = &ConvolveOptions{}
+ 	}
+ 
+-	if options.Normalize {
++	if options.Normalize && !options.LocalNormalize {
+ 		normalizeKernel(kernel)
+ 	}
+ 
+@@ -78,6 +79,7 @@
+ 			for x := 0; x < w; x++ {
+ 				var r, g, b float64
+ 				accepted := false
++				var total, positive float64
+ 				for _, c := range coefs {
+ 					sx, sy := options.StepX, options.StepY
+ 					if sx < 1 {
+@@ -93,12 +95,26 @@
+ 						continue
+ 					}
+ 					accepted = true
++					total += c.k
++					if c.k > 0 {
++						positive += c.k
++					}
+ 					s := src.Pix[off : off+3 : off+3]
+ 					r += float64(s[0]) * c.k
+ 					g += float64(s[1]) * c.k
+ 					b += float64(s[2]) * c.k
+ 				}
+ 
++				if options.LocalNormalize {
++					if total == 0 {
++						total = positive
++					}
++					if total != 0 {
++						r /= total
++						g /= total
++						b /= total
++					}
++				}
+ 				if options.Abs {
+ 					if r < 0 {
+ 						r = -r

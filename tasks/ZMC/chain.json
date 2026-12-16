@@ -1,0 +1,71 @@
+{
+  "chain": "CHN-ZMC",
+  "repo": "mpmath/mpmath",
+  "language": "Python",
+  "base_commit": "b5c04506ef0cd4a1f1213f8389ee21c9c3551582",
+  "delivered": [],
+  "active": [
+    "R1",
+    "R2",
+    "R3",
+    "R4",
+    "R5",
+    "R6",
+    "R7"
+  ],
+  "prompt_version": "mpmath-sampled-curves-long7-v1",
+  "obligations": [
+    "R1_F1",
+    "R1_F2",
+    "R2_F1",
+    "R2_X1",
+    "R3_F1",
+    "R3_X1",
+    "R4_F1",
+    "R4_X1",
+    "R5_F1",
+    "R5_X1",
+    "R6_F1",
+    "R6_X1",
+    "R7_F1",
+    "R7_X1"
+  ],
+  "x_sources": {
+    "R2_X1": [
+      "R1",
+      "R2"
+    ],
+    "R3_X1": [
+      "R1",
+      "R2",
+      "R3"
+    ],
+    "R4_X1": [
+      "R1",
+      "R2",
+      "R3",
+      "R4"
+    ],
+    "R5_X1": [
+      "R1",
+      "R2",
+      "R3",
+      "R5"
+    ],
+    "R6_X1": [
+      "R1",
+      "R3",
+      "R4",
+      "R5",
+      "R6"
+    ],
+    "R7_X1": [
+      "R1",
+      "R3",
+      "R4",
+      "R5",
+      "R6",
+      "R7"
+    ]
+  }
+}

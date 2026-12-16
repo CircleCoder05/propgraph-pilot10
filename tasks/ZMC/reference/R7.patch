@@ -1,0 +1,19 @@
+diff --git a/mpmath/sampled_curve.py b/mpmath/sampled_curve.py
+index 353289e..de04c66 100644
+--- a/mpmath/sampled_curve.py
++++ b/mpmath/sampled_curve.py
+@@ -118,3 +118,14 @@ def covered_integral(self, left, right):
+         area = ctx.fsum(self._trapezoid(a, b) for a, b in measured)
+         length = ctx.fsum(ctx.fsub(b, a) for a, b in measured)
+         return (ctx.fneg(area) if reverse else area), length
++
++    def join(self, other):
++        """Join two adjacent curves with matching endpoint samples."""
++        if (self._ctx is not other._ctx or self._x[-1] != other._x[0]
++                or self._y[-1] != other._y[0]):
++            raise ValueError("incompatible curve endpoints or contexts")
++        samples = list(zip(self._x, self._y))
++        samples.extend(zip(other._x[1:], other._y[1:]))
++        right_offset = len(self._x) - 1
++        gaps = self._gaps.union(right_offset + index for index in other._gaps)
++        return SampledCurve(samples, self._ctx, gaps=gaps)

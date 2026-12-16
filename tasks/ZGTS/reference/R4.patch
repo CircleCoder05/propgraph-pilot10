@@ -1,0 +1,53 @@
+--- a/extension/table.go
++++ b/extension/table.go
+@@ -492,11 +492,14 @@
+ 	w util.BufWriter, source []byte, node gast.Node, entering bool) (gast.WalkStatus, error) {
+ 	n := node.(*ast.TableCell)
+ 	tag := "td"
+-	if n.Parent().Kind() == ast.KindTableHeader {
++	if n.RowHeading || n.Parent().Kind() == ast.KindTableHeader {
+ 		tag = "th"
+ 	}
+ 	if entering {
+ 		_, _ = fmt.Fprintf(w, "<%s", tag)
++		if n.RowHeading {
++			fmt.Fprint(w, ` scope="row"`)
++		}
+ 		if n.RowSpan > 1 {
+ 			fmt.Fprintf(w, ` rowspan="%d"`, n.RowSpan)
+ 		}
+--- a/extension/ast/table.go
++++ b/extension/ast/table.go
+@@ -135,6 +135,7 @@
+ // A TableCell struct represents a table cell of a Markdown(GFM) text.
+ type TableCell struct {
+ 	gast.BaseBlock
++	RowHeading               bool
+ 	Column, ColSpan, RowSpan int
+ 	Alignment                Alignment
+ }
+@@ -222,3 +223,24 @@
+ 	}
+ 	return true
+ }
++
++func (table *Table) SetStub(width int) bool {
++	if width < 0 || width > len(table.Alignments) {
++		return false
++	}
++	for row := table.FirstChild().NextSibling(); row != nil; row = row.NextSibling() {
++		for node := row.FirstChild(); node != nil; node = node.NextSibling() {
++			cell := node.(*TableCell)
++			if cell.Column < width && cell.Column+cell.ColSpan > width {
++				return false
++			}
++		}
++	}
++	for row := table.FirstChild().NextSibling(); row != nil; row = row.NextSibling() {
++		for node := row.FirstChild(); node != nil; node = node.NextSibling() {
++			cell := node.(*TableCell)
++			cell.RowHeading = cell.Column < width
++		}
++	}
++	return true
++}

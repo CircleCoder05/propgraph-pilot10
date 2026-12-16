@@ -1,0 +1,40 @@
+--- a/gzread.c
++++ b/gzread.c
+@@ -574,6 +574,26 @@
+ }
+ 
+ /* -- see zlib.h -- */
++int ZEXPORT gzskiprecords(gzFile file, int count) {
++    gz_statep state = (gz_statep)file;
++    int total = 0, pending = 0;
++    if (!state || state->mode != GZ_READ || count < 0) return -1;
++    while (total < count) {
++        int byte = gzgetc(file);
++        if (byte < 0) {
++            if (state->err != Z_OK) return -1;
++            total += pending;
++            break;
++        }
++        pending = 1;
++        if (byte == state->separator) {
++            total++;
++            pending = 0;
++        }
++    }
++    return total;
++}
++
+ int ZEXPORT gzclose_r(gzFile file) {
+     int ret, err;
+     gz_statep state;
+--- a/zlib.h
++++ b/zlib.h
+@@ -1492,6 +1492,8 @@
+ */
+ 
+ ZEXTERN int ZEXPORT gzseparator(gzFile file, int byte);
++
++ZEXTERN int ZEXPORT gzskiprecords(gzFile file, int count);
+ 
+ ZEXTERN char * ZEXPORT gzgets(gzFile file, char *buf, int len);
+ /*

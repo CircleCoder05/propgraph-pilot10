@@ -1,0 +1,24 @@
+diff --git a/mpmath/sampled_curve.py b/mpmath/sampled_curve.py
+index 5a9aa3b..cdc6e0b 100644
+--- a/mpmath/sampled_curve.py
++++ b/mpmath/sampled_curve.py
+@@ -90,3 +90,19 @@ def slice(self, left, right):
+                 gaps.append(len(samples) - 1)
+             samples.append((stop, self.at(stop)))
+         return SampledCurve(samples, self._ctx, gaps=gaps)
++
++    def transform(self, x_scale, x_offset, y_scale, y_offset):
++        """Apply affine calibration to both axes."""
++        xs, xo, ys, yo = map(self._coordinate, (x_scale, x_offset, y_scale, y_offset))
++        if not xs:
++            raise ValueError("horizontal scale must be nonzero")
++        ctx = self._ctx
++        points = [
++            (ctx.fadd(ctx.fmul(x, xs), xo), ctx.fadd(ctx.fmul(y, ys), yo))
++            for x, y in zip(self._x, self._y)
++        ]
++        gaps = self._gaps
++        if xs < 0:
++            points.reverse()
++            gaps = {len(points) - 2 - index for index in gaps}
++        return SampledCurve(points, ctx, gaps=gaps)

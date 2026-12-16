@@ -1,0 +1,57 @@
+{
+  "chain": "CHN-NAT8",
+  "repo": "madler/zlib",
+  "language": "C",
+  "base_commit": "51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf",
+  "active": [
+    "R1",
+    "R2",
+    "R3",
+    "R4",
+    "R5",
+    "R6"
+  ],
+  "delivered": [],
+  "obligations": [
+    "R1_F1",
+    "R1_F2",
+    "R2_F1",
+    "R2_F2",
+    "R2_X1",
+    "R3_F1",
+    "R3_F2",
+    "R3_X1",
+    "R4_F1",
+    "R4_F2",
+    "R4_X1",
+    "R5_F1",
+    "R5_F2",
+    "R5_X1",
+    "R6_F1",
+    "R6_F2",
+    "R6_X1"
+  ],
+  "x_sources": {
+    "R2_X1": [
+      "R1",
+      "R2"
+    ],
+    "R3_X1": [
+      "R2",
+      "R3"
+    ],
+    "R4_X1": [
+      "R3",
+      "R4"
+    ],
+    "R5_X1": [
+      "R3",
+      "R5"
+    ],
+    "R6_X1": [
+      "R3",
+      "R6"
+    ]
+  },
+  "prompt_version": "native5-zlib-record-reader-v1"
+}

@@ -1,0 +1,74 @@
+{
+  "chain": "CHN-ZNC",
+  "repo": "lepture/mistune",
+  "language": "Python",
+  "base_commit": "b6d83e82cfa781285d77ab4f719b18b9559603b5",
+  "delivered": [],
+  "active": [
+    "R1",
+    "R2",
+    "R3",
+    "R4",
+    "R5",
+    "R6",
+    "R7"
+  ],
+  "prompt_version": "mistune-notebook-cells-long7-v1",
+  "obligations": [
+    "R1_F1",
+    "R1_F2",
+    "R2_F1",
+    "R2_X1",
+    "R3_F1",
+    "R3_X1",
+    "R4_F1",
+    "R4_X1",
+    "R5_F1",
+    "R5_X1",
+    "R6_F1",
+    "R6_X1",
+    "R7_F1",
+    "R7_X1"
+  ],
+  "x_sources": {
+    "R2_X1": [
+      "R1",
+      "R2"
+    ],
+    "R3_X1": [
+      "R1",
+      "R2",
+      "R3"
+    ],
+    "R4_X1": [
+      "R1",
+      "R2",
+      "R3",
+      "R4"
+    ],
+    "R5_X1": [
+      "R1",
+      "R2",
+      "R3",
+      "R4",
+      "R5"
+    ],
+    "R6_X1": [
+      "R1",
+      "R2",
+      "R3",
+      "R4",
+      "R5",
+      "R6"
+    ],
+    "R7_X1": [
+      "R1",
+      "R2",
+      "R3",
+      "R4",
+      "R5",
+      "R6",
+      "R7"
+    ]
+  }
+}

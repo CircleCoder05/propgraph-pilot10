@@ -1,0 +1,39 @@
+diff --git a/src/mistune/notebook_cells.py b/src/mistune/notebook_cells.py
+index 5fe272a..6be7b8e 100644
+--- a/src/mistune/notebook_cells.py
++++ b/src/mistune/notebook_cells.py
+@@ -83,7 +83,7 @@ def cell_dependencies(text):
+     return result
+ 
+ 
+-def _plan(graph, targets):
++def _plan(graph, targets, disabled):
+     result, done, active = [], set(), set()
+     for target in targets:
+         stack = [(target, False)]
+@@ -94,6 +94,8 @@ def _plan(graph, targets):
+                 done.add(key)
+                 result.append(key)
+             elif key not in done:
++                if key in disabled:
++                    raise ValueError("disabled cell in plan")
+                 if key not in graph or key in active:
+                     raise ValueError("unknown target or cyclic dependency")
+                 active.add(key)
+@@ -102,6 +104,14 @@ def _plan(graph, targets):
+     return result
+ 
+ 
+-def plan_cells(text, targets):
++def plan_cells(text, targets, disabled=()):
+     """Return a dependency-first plan for the requested cells."""
+-    return _plan(cell_dependencies(text), targets)
++    graph = cell_dependencies(text)
++    return _plan(graph, targets, _disabled_keys(graph, disabled))
++
++
++def _disabled_keys(graph, disabled):
++    blocked = set(disabled)
++    if not blocked.issubset(graph):
++        raise ValueError("unknown disabled cell")
++    return blocked

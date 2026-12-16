@@ -1,0 +1,40 @@
+--- a/convolution.go
++++ b/convolution.go
+@@ -6,6 +6,7 @@
+ 
+ // ConvolveOptions are convolution parameters.
+ type ConvolveOptions struct {
++	MinAlpha     uint8
+ 	StepX, StepY int
+ 	Border       string
+ 	// If Normalize is true the kernel is normalized before convolution.
+@@ -76,6 +77,7 @@
+ 		for y := range ys {
+ 			for x := 0; x < w; x++ {
+ 				var r, g, b float64
++				accepted := false
+ 				for _, c := range coefs {
+ 					sx, sy := options.StepX, options.StepY
+ 					if sx < 1 {
+@@ -87,6 +89,10 @@
+ 					ix := sampleIndex(x+c.x*sx, w, options.Border)
+ 					iy := sampleIndex(y+c.y*sy, h, options.Border)
+ 					off := iy*src.Stride + ix*4
++					if src.Pix[off+3] < options.MinAlpha {
++						continue
++					}
++					accepted = true
+ 					s := src.Pix[off : off+3 : off+3]
+ 					r += float64(s[0]) * c.k
+ 					g += float64(s[1]) * c.k
+@@ -114,6 +120,10 @@
+ 				srcOff := y*src.Stride + x*4
+ 				dstOff := y*dst.Stride + x*4
+ 				d := dst.Pix[dstOff : dstOff+4 : dstOff+4]
++				if !accepted && options.MinAlpha > 0 {
++					copy(d, src.Pix[srcOff:srcOff+4])
++					continue
++				}
+ 				d[0] = clamp(r)
+ 				d[1] = clamp(g)
+ 				d[2] = clamp(b)

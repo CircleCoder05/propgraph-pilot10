@@ -1,0 +1,39 @@
+--- a/gzread.c
++++ b/gzread.c
+@@ -605,6 +605,25 @@
+     return total;
+ }
+ 
++int ZEXPORT gzfragment(gzFile file, void *out, int capacity, int *complete) {
++    gz_statep state = (gz_statep)file;
++    unsigned char *dest = out;
++    int used = 0;
++    if (!state || state->mode != GZ_READ || !dest || capacity < 1 || !complete)
++        return -1;
++    *complete = 0;
++    while (used < capacity) {
++        int byte = gzgetc(file);
++        if (byte < 0) return state->err == Z_OK ? used : -1;
++        dest[used++] = (unsigned char)byte;
++        if (gz_boundary(state, byte)) {
++            *complete = 1;
++            break;
++        }
++    }
++    return used;
++}
++
+ int ZEXPORT gzclose_r(gzFile file) {
+     int ret, err;
+     gz_statep state;
+--- a/zlib.h
++++ b/zlib.h
+@@ -1496,6 +1496,8 @@
+ ZEXTERN int ZEXPORT gzskiprecords(gzFile file, int count);
+ 
+ ZEXTERN int ZEXPORT gzescape(gzFile file, int byte);
++
++ZEXTERN int ZEXPORT gzfragment(gzFile file, void *out, int capacity, int *complete);
+ 
+ ZEXTERN char * ZEXPORT gzgets(gzFile file, char *buf, int len);
+ /*

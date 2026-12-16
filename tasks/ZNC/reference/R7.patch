@@ -1,0 +1,53 @@
+diff --git a/src/mistune/notebook_cells.py b/src/mistune/notebook_cells.py
+index 6be7b8e..850d266 100644
+--- a/src/mistune/notebook_cells.py
++++ b/src/mistune/notebook_cells.py
+@@ -76,7 +76,7 @@ def cell_dependencies(text):
+     result = {}
+     for cell in cells:
+         section = cell["section"]
+-        dependencies = [tuple(ref.split(":")) if ":" in ref else (section, ref) for ref in cell["after"]]
++        dependencies = [_dependency_key(section, ref) for ref in cell["after"]]
+         if any(key not in keys for key in dependencies):
+             raise ValueError("unknown cell dependency")
+         result[section, cell["id"]] = dependencies
+@@ -115,3 +115,39 @@ def _disabled_keys(graph, disabled):
+     if not blocked.issubset(graph):
+         raise ValueError("unknown disabled cell")
+     return blocked
++
++def _dependency_key(section, ref):
++    if not isinstance(ref, str):
++        raise ValueError("invalid dependency reference")
++    parts = ref.split(":")
++    if len(parts) > 2 or not all(_NAME.fullmatch(part) for part in parts):
++        raise ValueError("invalid dependency reference")
++    return (section, parts[0]) if len(parts) == 1 else (parts[0], parts[1])
++
++
++def preview_dependencies(text, cell, after, disabled=()):
++    """Compute new plans for the cell and its transitive users."""
++    graph = cell_dependencies(text)
++    if cell not in graph:
++        raise ValueError("unknown edited cell")
++    blocked = _disabled_keys(graph, disabled)
++    replacement = [_dependency_key(cell[0], ref) for ref in after]
++    if any(key not in graph for key in replacement):
++        raise ValueError("unknown replacement dependency")
++    graph[cell] = replacement
++
++    users = {key: [] for key in graph}
++    for user, prerequisites in graph.items():
++        for prerequisite in prerequisites:
++            users[prerequisite].append(user)
++    affected = {cell}
++    pending = [cell]
++    while pending:
++        for user in users[pending.pop()]:
++            if user not in affected:
++                affected.add(user)
++                pending.append(user)
++    return {
++        key: _plan(graph, [key], blocked)
++        for key in graph if key in affected and key not in blocked
++    }

@@ -1,0 +1,27 @@
+diff --git a/index.js b/index.js
+index e699fe1..811a2a3 100644
+--- a/index.js
++++ b/index.js
+@@ -70,6 +70,22 @@ export default class RBush {
+             .slice(0, limit).map(({ item, distance, dx, dy, shiftX }) => ({ item, distance, dx, dy, shiftX }));
+     }
+ 
++    static mergeNearest(indexes, x, y, limit, maxDistance = Infinity, options = {}) {
++        if (indexes.length === 0) {
++            return new RBush().nearestReport(x, y, limit, maxDistance, options);
++        }
++        const hits = [];
++        indexes.forEach((tree, index) => {
++            for (const report of tree.nearestReport(x, y, limit, maxDistance, options)) {
++                hits.push({ report, index, box: tree.toBBox(report.item) });
++            }
++        });
++        return hits.sort((a, b) => a.report.distance - b.report.distance ||
++            a.box.minX - b.box.minX || a.box.minY - b.box.minY ||
++            a.box.maxX - b.box.maxX || a.box.maxY - b.box.maxY || a.index - b.index)
++            .slice(0, limit).map(({ report, index }) => ({ ...report, index }));
++    }
++
+     search(bbox) {
+         let node = this.data;
+         const result = [];

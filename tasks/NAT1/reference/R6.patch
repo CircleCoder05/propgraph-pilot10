@@ -1,0 +1,38 @@
+diff --git a/tinyexpr.c b/tinyexpr.c
+--- a/tinyexpr.c
++++ b/tinyexpr.c
+@@ -667,6 +667,21 @@
+     return (te_result){value, ctx.missing};
+ }
+ 
++int te_sweep(const te_expr *n, const te_row *rows, int count, te_result *out,
++             int limit, te_observer observer, void *user) {
++    if (count < 0 || limit < 0 || (count && (!rows || !out))) return -1;
++    for (int i=0; i<count; ++i)
++        if (rows[i].count < 0 || (rows[i].count && !rows[i].items)) return -1;
++    int streak = 0;
++    for (int i=0; i<count; ++i) {
++        out[i] = te_monitor(n, rows[i].items, rows[i].count, observer, user);
++        if (out[i].missing) ++streak;
++        else streak = 0;
++        if (limit && streak >= limit) return i+1;
++    }
++    return count;
++}
++
+ static double run(const te_expr *n, frame *ctx) {
+     if (!n) return NAN;
+     if (n->type == TE_FUNCTION3 && n->function == &choose_tag) {
+diff --git a/tinyexpr.h b/tinyexpr.h
+--- a/tinyexpr.h
++++ b/tinyexpr.h
+@@ -85,6 +85,9 @@
+ typedef void (*te_observer)(const double *, double, void *);
+ te_result te_monitor(const te_expr *, const te_binding *, int, te_observer, void *);
+ 
++typedef struct {const te_binding *items; int count;} te_row;
++int te_sweep(const te_expr *, const te_row *, int, te_result *, int, te_observer, void *);
++
+ /* Prints debugging information on the syntax tree. */
+ void te_print(const te_expr *n);
+ 

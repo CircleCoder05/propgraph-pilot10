@@ -1,0 +1,54 @@
+diff --git a/tinyexpr.c b/tinyexpr.c
+--- a/tinyexpr.c
++++ b/tinyexpr.c
+@@ -637,6 +637,8 @@
+ typedef struct {
+     const te_binding *bindings;
+     int count;
++    te_observer observer;
++    void *user;
+     int checked;
+     const double *missing;
+ } frame;
+@@ -649,13 +651,18 @@
+ }
+ 
+ te_result te_checked(const te_expr *n) {
+-    frame ctx = {NULL, 0, 1, NULL};
++    frame ctx = {NULL, 0, NULL, NULL, 1, NULL};
+     double value = run(n, &ctx);
+     return (te_result){value, ctx.missing};
+ }
+ 
+ te_result te_with(const te_expr *n, const te_binding *bindings, int count) {
+-    frame ctx = {bindings, count, 1, NULL};
++    return te_monitor(n, bindings, count, NULL, NULL);
++}
++
++te_result te_monitor(const te_expr *n, const te_binding *bindings, int count,
++                     te_observer observer, void *user) {
++    frame ctx = {bindings, count, observer, user, 1, NULL};
+     double value = run(n, &ctx);
+     return (te_result){value, ctx.missing};
+ }
+@@ -691,6 +698,7 @@
+                     break;
+                 }
+             }
++            if (ctx->observer) ctx->observer(n->bound, value, ctx->user);
+             if (ctx->checked && isnan(value)) ctx->missing = n->bound;
+             return value;
+         }
+diff --git a/tinyexpr.h b/tinyexpr.h
+--- a/tinyexpr.h
++++ b/tinyexpr.h
+@@ -82,6 +82,9 @@
+ typedef struct {const double *input; double value;} te_binding;
+ te_result te_with(const te_expr *n, const te_binding *bindings, int count);
+ 
++typedef void (*te_observer)(const double *, double, void *);
++te_result te_monitor(const te_expr *, const te_binding *, int, te_observer, void *);
++
+ /* Prints debugging information on the syntax tree. */
+ void te_print(const te_expr *n);
+ 

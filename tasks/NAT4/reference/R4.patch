@@ -1,0 +1,39 @@
+diff --git a/src/MidiFile.cpp b/src/MidiFile.cpp
+--- a/src/MidiFile.cpp
++++ b/src/MidiFile.cpp
+@@ -3564,3 +3564,23 @@
+     return count;
+ }
+ }
++
++namespace smf {
++bool MidiFile::previewRoutes(const std::vector<RouteRule>& rules,std::vector<RouteImpact>& changes) const {
++    MidiFile trial(*this);
++    if (trial.applyRoutes(rules)<0) return false;
++    std::vector<RouteImpact> output;
++    for(int t=0;t<getTrackCount();++t) {
++        int tick=0;
++        for(int i=0;i<(*this)[t].size();++i) {
++            const MidiEvent &e=(*this)[t][i];
++            tick=isDeltaTicks()?tick+e.tick:e.tick;
++            int before=endpoint(t,i), after=trial.endpoint(t,i);
++            if(before!=after) output.push_back({tick,before,after});
++        }
++    }
++    std::stable_sort(output.begin(),output.end(),[](RouteImpact a,RouteImpact b){return a.tick<b.tick;});
++    changes.swap(output);
++    return true;
++}
++}
+diff --git a/include/MidiFile.h b/include/MidiFile.h
+--- a/include/MidiFile.h
++++ b/include/MidiFile.h
+@@ -50,6 +50,8 @@
+         int reroute(int source,int channel,int first,int end);
+         struct RouteRule { int source,channel,first,end; };
+         int applyRoutes(const std::vector<RouteRule>& rules);
++        struct RouteImpact { int tick,source,target; };
++        bool previewRoutes(const std::vector<RouteRule>& rules,std::vector<RouteImpact>& changes) const;
+ 		               MidiFile                    (void);
+ 		               MidiFile                    (const std::string& filename);
+ 		               MidiFile                    (std::istream& input);

@@ -1,0 +1,40 @@
+diff --git a/index.js b/index.js
+index 566f242..e699fe1 100644
+--- a/index.js
++++ b/index.js
+@@ -18,7 +18,7 @@ export default class RBush {
+     }
+ 
+     nearestReport(x, y, limit, maxDistance = Infinity, options = {}) {
+-        const { metric = 'euclidean', predicate, periodX } = options;
++        const { metric = 'euclidean', predicate, periodX, directionX = 'any' } = options;
+         if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isSafeInteger(limit) ||
+             limit < 0 || typeof maxDistance !== 'number' || !(maxDistance >= 0)) {
+             throw new RangeError('invalid nearest query');
+@@ -29,6 +29,9 @@ export default class RBush {
+         if (predicate !== undefined && typeof predicate !== 'function') {
+             throw new TypeError('invalid nearest predicate');
+         }
++        if (!['any', 'east', 'west'].includes(directionX)) {
++            throw new RangeError('invalid nearest direction');
++        }
+         const periodic = periodX !== undefined;
+         if (periodic && (!Number.isFinite(periodX) || !(periodX > 0))) {
+             throw new RangeError('invalid period');
+@@ -52,13 +55,15 @@ export default class RBush {
+             for (const shiftX of shifts) {
+                 const dx = Math.max(box.minX - x + shiftX, 0) +
+                     Math.min(box.maxX - x + shiftX, 0);
++                if ((directionX === 'east' && !(dx > 0)) ||
++                    (directionX === 'west' && !(dx < 0))) continue;
+                 const distance = metric === 'manhattan' ? Math.abs(dx) + Math.abs(dy) : Math.hypot(dx, dy);
+                 if (!best || distance < best.distance) {
+                     best = { item, distance, dx, dy, shiftX, box };
+                 }
+             }
+             return best;
+-        }).filter(hit => hit.distance <= maxDistance)
++        }).filter(hit => hit && hit.distance <= maxDistance)
+             .sort((a, b) => a.distance - b.distance ||
+                 a.box.minX - b.box.minX || a.box.minY - b.box.minY ||
+                 a.box.maxX - b.box.maxX || a.box.maxY - b.box.maxY)

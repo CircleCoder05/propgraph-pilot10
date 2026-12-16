@@ -1,0 +1,37 @@
+diff --git a/src/MidiFile.cpp b/src/MidiFile.cpp
+--- a/src/MidiFile.cpp
++++ b/src/MidiFile.cpp
+@@ -3520,3 +3520,22 @@
+     return event.getChannel();
+ }
+ }
++
++namespace smf {
++int MidiFile::reroute(int source,int channel,int first,int end) {
++    if (source<0 || source>=2048 || channel<0 || channel>=16 || first<0 || end<first) return -1;
++    int edits=0;
++    for (int t=0;t<getTrackCount();++t) {
++        int tick=0;
++        for (int i=0;i<(*this)[t].size();++i) {
++            MidiEvent &e=(*this)[t][i];
++            tick=isDeltaTicks()?tick+e.tick:e.tick;
++            if (tick>=first && tick<end && endpoint(t,i)==source && e.getChannel()!=channel) {
++                e.setChannel(channel);
++                ++edits;
++            }
++        }
++    }
++    return edits;
++}
++}
+diff --git a/include/MidiFile.h b/include/MidiFile.h
+--- a/include/MidiFile.h
++++ b/include/MidiFile.h
+@@ -47,6 +47,7 @@
+         struct RouteImpact;
+         int endpoint(int track,int index) const;
+ 	public:
++        int reroute(int source,int channel,int first,int end);
+ 		               MidiFile                    (void);
+ 		               MidiFile                    (const std::string& filename);
+ 		               MidiFile                    (std::istream& input);

@@ -1,0 +1,34 @@
+diff --git a/index.js b/index.js
+index d44bd4e..e94451a 100644
+--- a/index.js
++++ b/index.js
+@@ -12,6 +12,29 @@ export default class RBush {
+         return this._all(this.data, []);
+     }
+ 
++    nearest(x, y, limit, maxDistance = Infinity) {
++        if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isSafeInteger(limit) ||
++            limit < 0 || typeof maxDistance !== 'number' || !(maxDistance >= 0)) {
++            throw new RangeError('invalid nearest query');
++        }
++        if (limit === 0) return [];
++
++        const candidates = maxDistance === Infinity ? this.all() : this.search({
++            minX: x - maxDistance, minY: y - maxDistance,
++            maxX: x + maxDistance, maxY: y + maxDistance
++        });
++        return candidates.map(item => {
++            const box = this.toBBox(item);
++            const dx = Math.max(box.minX - x, 0, x - box.maxX);
++            const dy = Math.max(box.minY - y, 0, y - box.maxY);
++            return { item, distance: Math.hypot(dx, dy), box };
++        }).filter(hit => hit.distance <= maxDistance)
++            .sort((a, b) => a.distance - b.distance ||
++                a.box.minX - b.box.minX || a.box.minY - b.box.minY ||
++                a.box.maxX - b.box.maxX || a.box.maxY - b.box.maxY)
++            .slice(0, limit).map(({ item, distance }) => ({ item, distance }));
++    }
++
+     search(bbox) {
+         let node = this.data;
+         const result = [];

@@ -1,0 +1,37 @@
+diff --git a/src/bitwise.c b/src/bitwise.c
+--- a/src/bitwise.c
++++ b/src/bitwise.c
+@@ -1166,3 +1166,22 @@
+   *seed=last; *b=cur;
+   return 0;
+ }
++
++int oggpack_cues(oggpack_buffer *b,int *seed,int *out,int capacity) {
++  if (!seed || capacity<0) return -1;
++  oggpack_buffer trial=*b,body;
++  long msb=oggpack_read1(&trial);
++  long count=oggpack_read(&trial,8);
++  long length=oggpack_read(&trial,13);
++  if (msb==1 && oggpack_read(&trial,2)!=0) return -1;
++  if(msb<0 || count<0 || count>capacity || length<0 ||
++     oggpack_take(&trial,length,&body)) return -1;
++  int data[256],next=*seed;
++  if (oggpack_steps(&body,(int)msb,&next,data,(int)count)) return -1;
++  while (oggpack_bits(&body)<oggpack_bits(&trial))
++    if ((msb?oggpackB_read1:oggpack_read1)(&body)!=0) return -1;
++  if(count && !out) return -1;
++  if(count) memcpy(out,data,sizeof(int)*count);
++  *seed=next; *b=trial;
++  return (int)count;
++}
+diff --git a/include/ogg/ogg.h b/include/ogg/ogg.h
+--- a/include/ogg/ogg.h
++++ b/include/ogg/ogg.h
+@@ -127,6 +127,7 @@
+ int oggpack_number(oggpack_buffer *,int,unsigned *);
+ int oggpack_put_number(oggpack_buffer *,int,unsigned);
+ int oggpack_steps(oggpack_buffer *,int,int *,int *,int);
++int oggpack_cues(oggpack_buffer *,int *,int *,int);
+ extern void  oggpack_readinit(oggpack_buffer *b,unsigned char *buf,int bytes);
+ extern void  oggpack_write(oggpack_buffer *b,unsigned long value,int bits);
+ extern long  oggpack_look(oggpack_buffer *b,int bits);
